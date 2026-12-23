@@ -22,6 +22,7 @@ from . import __version__
 from .audit import Severity, audit
 from .client import Peer, connect_http, connect_stdio
 from .conformance import run_conformance
+from .diff import diff_manifests, load_manifest, render_diff, render_diff_markdown
 from .discovery import discover, render_discovery
 from .errors import McpDoctorError, TransportError, UsageError
 from .manifest import build_manifest
@@ -40,10 +41,19 @@ HTTP_HELP = "connect to a Streamable HTTP endpoint, e.g. --http http://127.0.0.1
 
 
 def _style(args: argparse.Namespace) -> Style:
+    """Colour policy: --no-color and NO_COLOR win, then FORCE_COLOR, then a TTY.
+
+    FORCE_COLOR exists so wrappers that capture output into a pager, a CI log
+    or a screenshot renderer can ask for colour explicitly; it is the inverse
+    of the NO_COLOR convention and both are honoured before the isatty guess.
+    """
     if getattr(args, "no_color", False):
         return Style(colour=False)
     if os.environ.get("NO_COLOR"):
         return Style(colour=False)
+    forced = os.environ.get("FORCE_COLOR", "").strip().lower()
+    if forced and forced not in ("0", "false", "no"):
+        return Style(colour=True)
     return Style(colour=sys.stdout.isatty())
 
 
@@ -345,6 +355,24 @@ def cmd_report(args: argparse.Namespace) -> int:
         peer.close()
 
 
+def cmd_diff(args: argparse.Namespace) -> int:
+    style = _style(args)
+    old = load_manifest(args.old, "baseline")
+    new = load_manifest(args.new, "manifest")
+    result = diff_manifests(old, new, args.old, args.new)
+    if args.format == "json":
+        print(json.dumps(result.to_dict(), indent=2, sort_keys=True, ensure_ascii=False))
+    elif args.format == "md":
+        print(render_diff_markdown(result).rstrip())
+    else:
+        print(render_diff(result, style, args.verbose))
+    if args.fail_on == "none":
+        return 0
+    if args.fail_on == "any":
+        return 1 if result.changes else 0
+    return 1 if result.breaking else 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     from .generate import generate_demo_server
 
@@ -422,6 +450,29 @@ def build_parser() -> argparse.ArgumentParser:
     discover_parser.add_argument("--format", choices=["text", "json"], default="text")
     discover_parser.add_argument("--no-color", action="store_true")
     discover_parser.set_defaults(func=cmd_discover)
+
+    diff_parser = subparsers.add_parser(
+        "diff", help="compare two manifests and gate on breaking changes"
+    )
+    diff_parser.add_argument(
+        "old", metavar="OLD", help="baseline manifest written by inspect --manifest"
+    )
+    diff_parser.add_argument(
+        "new", metavar="NEW", help="fresh manifest to compare against the baseline"
+    )
+    diff_parser.add_argument("--format", choices=["text", "json", "md"], default="text")
+    diff_parser.add_argument(
+        "--fail-on",
+        choices=["breaking", "any", "none"],
+        default="breaking",
+        dest="fail_on",
+        help="exit 1 when this class of change exists (default: breaking)",
+    )
+    diff_parser.add_argument(
+        "--no-color", action="store_true", help="disable ANSI colours in terminal output"
+    )
+    diff_parser.add_argument("-v", "--verbose", action="store_true", help="show change details")
+    diff_parser.set_defaults(func=cmd_diff)
 
     report_parser = subparsers.add_parser("report", help="write a self-contained HTML report")
     _target_flags(report_parser)

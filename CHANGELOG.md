@@ -4,6 +4,30 @@ All notable changes to mcp-doctor are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-23
+
+### Added
+
+- `diff OLD NEW` command: compares a committed manifest against a fresh one,
+  classifies every difference added / removed / changed, marks the breaking
+  ones (removed tool, new required argument, changed argument type, removed
+  outputSchema, removed capability, removed resource or prompt) and exits 1
+  when any exists. `--fail-on breaking|any|none`, `--format text|json|md`.
+  `examples/baselines/demo-tools-0.9.0.json` is a real earlier manifest used
+  by the docs and the test suite.
+- Interactive HTML report: light/dark theme toggle, status and severity filter
+  chips with live counts, text search over checks and findings, one-click copy
+  of a finding with evidence and fix, print stylesheet, release verdict banner,
+  SVG score rings, area column, and resources / templates / prompts tables.
+- `FORCE_COLOR` support for terminal colour when stdout is not a TTY.
+- Letter grades in the terminal scorecards are coloured by outcome.
+
+### Changed
+
+- HTML rendering moved to `mcp_doctor.htmlreport`; `report.render_html` stays
+  the public import. The report footer and header carry the real version.
+- `inspect --html` and `report` now include check evidence under each check.
+
 ## [1.0.0] - 2026-11-23
 
 ### Added

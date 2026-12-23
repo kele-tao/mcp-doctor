@@ -2,58 +2,58 @@
   "machine": "AMD64",
   "measurements": {
     "audit_2000_tools": {
-      "max_ms": 99.89,
-      "median_ms": 89.26,
-      "min_ms": 86.09,
+      "max_ms": 43.74,
+      "median_ms": 43.6,
+      "min_ms": 41.76,
       "tools": 2000
     },
     "audit_buggy_server": {
       "findings": 16,
-      "max_ms": 2003.35,
-      "median_ms": 1340.26,
-      "min_ms": 987.75
+      "max_ms": 91.82,
+      "median_ms": 90.48,
+      "min_ms": 81.31
     },
     "conformance_run_end_to_end": {
       "checks": 25,
-      "max_ms": 1309.04,
-      "median_ms": 1057.88,
-      "min_ms": 538.67
+      "max_ms": 234.42,
+      "median_ms": 234.38,
+      "min_ms": 234.19
     },
     "inspect_html_end_to_end": {
-      "max_ms": 1716.4,
-      "median_ms": 1221.56,
-      "min_ms": 1061.99
+      "max_ms": 249.66,
+      "median_ms": 234.9,
+      "min_ms": 233.26
     },
     "render_html_report_demo": {
-      "max_ms": 0.24,
-      "median_ms": 0.18,
-      "min_ms": 0.17
+      "max_ms": 0.35,
+      "median_ms": 0.19,
+      "min_ms": 0.18
     },
     "render_markdown_2000_tools": {
-      "max_ms": 185.68,
-      "median_ms": 136.1,
-      "min_ms": 114.97,
+      "max_ms": 81.96,
+      "median_ms": 80.92,
+      "min_ms": 77.8,
       "tools": 2000
     },
     "render_terminal_scorecard_demo": {
-      "max_ms": 0.23,
-      "median_ms": 0.17,
-      "min_ms": 0.15
+      "max_ms": 0.12,
+      "median_ms": 0.08,
+      "min_ms": 0.07
     },
     "validate_5mb_payload": {
       "input_bytes": 5285400,
-      "max_ms": 882.79,
-      "median_ms": 775.79,
-      "min_ms": 741.48,
+      "max_ms": 694.53,
+      "median_ms": 672.87,
+      "min_ms": 660.32,
       "rows": 26750
     },
     "validate_large_schema_document": {
-      "max_ms": 0.05,
+      "max_ms": 0.06,
       "median_ms": 0.02,
       "min_ms": 0.02,
       "properties": 13
     }
   },
   "platform": "Windows-11-10.0.26300-SP0",
-  "python": "3.12.10"
+  "python": "3.12.13"
 }

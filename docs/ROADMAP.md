@@ -1,8 +1,16 @@
 # Roadmap
 
-This page exists to keep the repository honest. It lists what v1.0.0 does not
-do, why, and what it would take to get there. Everything in v1.0.0 is shipped
-and tested; nothing here is half-implemented behind a flag.
+This page exists to keep the repository honest. It lists what the current
+release does not do, why, and what it would take to get there. Everything below
+is shipped and tested; nothing is half-implemented behind a flag.
+
+## Shipped in v1.1.0
+
+| Area | Status |
+| --- | --- |
+| `diff OLD NEW` baseline comparison with breaking-change gate | shipped, tested |
+| Interactive HTML report (theme toggle, filters, search, copy, print) | shipped, tested |
+| `FORCE_COLOR` support for terminal colour | shipped, tested |
 
 ## Shipped in v1.0.0
 
@@ -85,12 +93,10 @@ servers that require sampling can be tested without pretending.
 
 Ordered by value per unit of work.
 
-1. **Baseline diffing.** inspect --manifest already writes a deterministic
-   manifest with no timestamps. A --baseline old.json flag on inspect and audit
-   would turn it into a regression gate: fail the build when a tool disappears,
-   a required argument is added, or a new critical finding appears relative to
-   the committed baseline. This is the highest-value next feature and does not
-   need the GET stream.
+1. **Baseline audit scores.** `diff` compares the advertised surface today. A
+   `--audit` comparison would also fail the build when a new critical finding
+   appears relative to a committed audit JSON, so a server that was clean last
+   week cannot quietly become a liability this week.
 2. **Schema coverage.** Add dependentSchemas, dependentRequired, prefixItems,
    contains, propertyNames and format assertions (date-time, email, uri, uuid,
    ipv4). The validator already reports unknown keywords, so the failure mode of

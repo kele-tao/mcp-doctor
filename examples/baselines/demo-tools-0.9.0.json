@@ -1,0 +1,78 @@
+{
+  "capabilities": {
+    "resources": {},
+    "tools": {}
+  },
+  "generator": "mcp-doctor 1.0.0",
+  "instructions": "Small demo server for mcp-doctor. Try the add tool.",
+  "manifestVersion": "1",
+  "prompts": [],
+  "resourceTemplates": [],
+  "resources": [
+    {
+      "description": "Short notes about how the demo team works.",
+      "mimeType": "text/markdown",
+      "name": "Handbook",
+      "size": null,
+      "uri": "memo://handbook"
+    }
+  ],
+  "server": {
+    "name": "demo-tools",
+    "protocolVersion": "2025-06-18",
+    "version": "0.9.0"
+  },
+  "tools": [
+    {
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "description": "Add two integers and return the sum.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "description": "first addend",
+            "type": "integer"
+          },
+          "b": {
+            "description": "second addend",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "type": "object"
+      },
+      "name": "add",
+      "outputSchema": null,
+      "signature": "add(a: integer, b: integer) -> object"
+    },
+    {
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "description": "Return the given text unchanged. Useful for transport checks.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "echo",
+      "outputSchema": null,
+      "signature": "echo(text: string) -> object"
+    }
+  ],
+  "undeclaredCapabilities": [],
+  "warnings": []
+}

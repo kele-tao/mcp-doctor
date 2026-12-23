@@ -7,7 +7,7 @@
 [![ci](https://github.com/kele-tao/mcp-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/kele-tao/mcp-doctor/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![license](https://img.shields.io/badge/license-MIT-green)
-![tests](https://img.shields.io/badge/tests-176%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-208%20passing-brightgreen)
 ![deps](https://img.shields.io/badge/runtime%20deps-0-blue)
 
 ![mcp-doctor inspect on the bundled demo server](docs/screenshot.png)
@@ -52,10 +52,18 @@ non-zero when the server is not good enough to ship.
 - **Config discovery.** Scans `.mcp.json`, Cursor/VS Code/Claude configs and the Claude
   Desktop profile for broken entries: missing binaries, malformed `args`, `ftp://` URLs,
   entries that declare both a command and a URL.
-- **Self-contained HTML report** with inline CSS and no CDN, plus `--format json` and
-  `--format md` for CI comments. Here it is for the broken server above - scorecards,
-  every conformance check, every finding with evidence and fix, and the protocol
-  transcript it was derived from:
+- **A regression gate for the surface.** `inspect --manifest` writes a deterministic
+  manifest; `diff OLD NEW` classifies every difference as added, removed or changed,
+  marks the breaking ones (removed tool, resource or prompt, new required argument,
+  changed argument type, dropped `outputSchema`, removed capability) and exits 1, so a
+  pull request cannot quietly delete a tool.
+- **A self-contained interactive HTML report** with inline CSS, no CDN and no external
+  request: SVG score rings, a release verdict banner, status and severity filter chips
+  with live counts, search over checks and findings, one-click copy of a finding with its
+  evidence and fix, a light/dark theme toggle and a print stylesheet. `--format json` and
+  `--format md` cover CI comments. Here it is for the broken server above - scorecards,
+  every conformance check, every finding with evidence and fix, the advertised surface
+  and the protocol transcript it was derived from:
 
 ![the generated HTML report for the broken server](docs/report.png)
 
@@ -224,7 +232,46 @@ FAIL  test-tool add
     python -m mcp_doctor conformance --stdio "python server.py" --fail-under 90
     python -m mcp_doctor audit       --stdio "python server.py" --fail-on high
     python -m mcp_doctor inspect     --stdio "python server.py" --manifest manifest.json
+    python -m mcp_doctor diff        baseline.json manifest.json
 ```
+
+### 5. Gate a pull request against a baseline manifest
+
+`diff` reads two manifests, so it needs no server and runs in milliseconds. The
+repository ships an earlier revision of the demo server's manifest under
+`examples/baselines/`, so this is a real comparison:
+
+```console
+$ python -m mcp_doctor inspect --stdio "python examples/demo_server/server.py" --manifest manifest.json
+$ python -m mcp_doctor diff examples/baselines/demo-tools-0.9.0.json manifest.json
+```
+
+```text
+manifest diff
+baseline  examples/baselines/demo-tools-0.9.0.json
+manifest  manifest.json
+
+no breaking changes   1 added  0 removed  5 changed
+
+SCOPE      NAME             KIND     IMPACT  SUMMARY
+---------  ---------------  -------  ------  ------------------------------------------
+server     demo-tools       changed  -       server version changed from 0.9.0 to 1.0.0
+tools      add              changed  -       annotations changed
+tools      add              changed  -       outputSchema was added
+tools      echo             changed  -       optional argument 'uppercase' was added
+tools      word_count       added    -       tool 'word_count' was added
+resources  memo://handbook  changed  -       name changed
+```
+
+Swapping the two arguments points the gate the other way, and now the changes are
+breaking: the tool that disappeared, the argument that vanished and the dropped
+`outputSchema` are marked `BREAKING` and the command exits `1` (`3 breaking   0 added
+1 removed  5 changed`).
+
+The full first transcript is committed at [`docs/samples/diff.txt`](docs/samples/diff.txt).
+`--fail-on breaking` is the default; `--fail-on any` fails on additions too and
+`--fail-on none` reports without gating. `--format json` and `--format md` are
+available for dashboards and pull-request comments.
 
 Other commands:
 
@@ -235,11 +282,16 @@ Other commands:
 | `audit` | Just the security rules, with `--fail-on critical/high/medium/low/info` |
 | `test-tool` | Does one real call succeed, and is the response contract-shaped? |
 | `discover` | Are the MCP servers in my config files actually startable? |
+| `diff` | Did the advertised surface change in a breaking way since the baseline? |
 | `report` | Write the self-contained HTML report to a file |
 | `init` | Write a fresh demo stdio server you can inspect immediately |
 
 Exit codes are part of the contract: `0` everything passed, `1` a check failed or a
 finding met the `--fail-on` threshold, `2` the command itself was wrong.
+
+Terminal colour follows the usual conventions: `NO_COLOR` or `--no-color` turns it off,
+`FORCE_COLOR` turns it on when stdout is captured by a pager or a CI log, and a TTY
+turns it on automatically.
 
 ---
 
@@ -256,10 +308,12 @@ flowchart LR
     F --> G[build_manifest<br/>tools / resources / prompts]
     G --> H[25 conformance checks]
     G --> I[13 static security rules]
+    G --> M[manifest.json<br/>--manifest]
+    M --> N[diff OLD NEW<br/>breaking-change gate]
     G --> J[renderers]
     H --> J
     I --> J
-    J --> K[terminal / JSON / Markdown / HTML]
+    J --> K[terminal / JSON / Markdown / interactive HTML]
     J --> L[exit code 0 or 1]
 ```
 
@@ -286,7 +340,15 @@ Capability-gated checks report `SKIP` rather than a false pass.
 
 **Determinism.** The manifest JSON has no timestamps and no absolute paths, and every
 renderer sorts its inputs, so two runs against the same server produce byte-identical
-output. The test suite asserts that property directly.
+output. The test suite asserts that property directly. That is what makes `diff`
+reviewable: its verdict depends only on the two committed manifests, never on when or
+where it ran.
+
+**HTML report.** `htmlreport.py` renders one file with inline CSS and under 100 lines of
+vanilla script: no framework, no CDN, no network. The theme toggle, filter chips,
+search box and copy buttons are plain DOM operations, so the same artefact works from a
+disk path, a CI artifact store or an email attachment - and the filter counts are
+computed from the rows themselves, never a second copy of the data.
 
 ---
 
@@ -314,31 +376,38 @@ There is no tuning and no hidden coefficient, and `--fail-on`/`--fail-under` tur
 number into a CI gate. The tradeoff is that eleven medium findings and eleven critical
 findings both read as "not fine", which the severity column fixes at a glance.
 
+**4. Compare manifests, not live servers.** `diff` deliberately reads the two JSON
+manifests instead of connecting. A manifest is the advertised contract, it is
+byte-deterministic, and comparing documents lets a reviewer see exactly what the gate
+looked at. The tradeoff is explicit: `diff` cannot notice a behaviour change behind an
+unchanged schema, so a new critical finding still needs a fresh `audit` run.
+
 ---
 
 ## Performance
 
 Numbers below are produced by `python benchmarks/run.py` and committed to
-[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md). Measured on Windows 11, Python 3.12.10,
+[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md). Measured on Windows 11, Python 3.12.13,
 AMD64, medians over repeated runs:
 
 | Measurement | Workload | Median |
 | --- | --- | ---: |
-| JSON Schema validation | 5 MB payload, 26,750 rows | 776 ms |
+| JSON Schema validation | 5 MB payload, 26,750 rows | 673 ms |
 | Schema document check | 13-property inputSchema | 0.02 ms |
-| Markdown reference doc | 2,000 tools | 136 ms |
-| Security audit | 2,000 tools | 89 ms |
-| Terminal scorecard render | demo server, 25 checks | 0.17 ms |
-| HTML report render | demo server, self-contained | 0.18 ms |
-| Conformance suite end to end | spawn + handshake + 25 checks | 1.06 s |
-| `inspect --html` end to end | spawn + inspect + conformance + audit + HTML | 1.22 s |
+| Markdown reference doc | 2,000 tools | 81 ms |
+| Security audit | 2,000 tools | 44 ms |
+| Terminal scorecard render | demo server, 25 checks | 0.08 ms |
+| HTML report render | demo server, self-contained | 0.19 ms |
+| Conformance suite end to end | spawn + handshake + 25 checks | 234 ms |
+| `inspect --html` end to end | spawn + inspect + conformance + audit + HTML | 235 ms |
 
 Test coverage is measured, not asserted: `python benchmarks/coverage.py` runs the suite
 under coverage.py and writes [docs/COVERAGE.md](docs/COVERAGE.md). The current total is
-**87.6%** of statements in `src/`, with the security rules at 97% and the transport at 80%.
-`tests/test_docs.py` fails if the README and that file disagree.
+**88.9%** of statements in `src/`, with the security rules at 98%, the HTML report at
+98% and the transport at 80%. `tests/test_docs.py` fails if the README and that file
+disagree.
 
-The 5 MB validation run is 6.5 MB/s of schema-checked JSON, which is the number the
+The 5 MB validation run is 7.5 MB/s of schema-checked JSON, which is the number the
 performance contract is written against. The end-to-end numbers are dominated by
 process spawn and the 25 round trips, not by mcp-doctor's own work: rendering the
 whole HTML report takes under a millisecond.
@@ -353,6 +422,7 @@ whole HTML report takes under a millisecond.
 | Static security audit with evidence + fix | 13 rules | no | no | no |
 | Validates `outputSchema` on a real call | yes | no | requires you to write code | no |
 | Config-file discovery for dead servers | yes | no | no | no |
+| Baseline diff gate for breaking surface changes | yes, `diff` | no | no | no |
 | Dependency footprint | none | Node + browser | SDK + transport deps | n/a |
 | Interactive UI for exploring a server | no (terminal + HTML) | **yes, better** | no | no |
 | Full JSON Schema coverage | **no, a documented subset** | via Ajv | via your validator | n/a |
@@ -373,8 +443,9 @@ vocabulary this tool deliberately does not. mcp-doctor is the one you put in a p
    `roots/list` so servers that require them can be tested end to end.
 4. **Schema coverage beyond the documented subset**: `dependentSchemas`, `prefixItems`,
    `format` assertions, and external `$ref` resolution.
-5. **Baseline diffing.** `mcp-doctor inspect --manifest` already writes a deterministic
-   manifest; a `--baseline old.json` mode would turn it into a regression gate.
+5. **Baseline audit scores.** `diff` already gates the advertised surface against a
+   committed manifest; comparing a committed audit JSON the same way would also fail the
+   build when a new critical finding appears.
 
 Cut from v1.0 and recorded here rather than half-built: the GET stream, OAuth, and the
 older SSE-only transport that predates Streamable HTTP.

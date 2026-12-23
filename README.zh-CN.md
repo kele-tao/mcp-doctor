@@ -7,7 +7,7 @@
 [![ci](https://github.com/kele-tao/mcp-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/kele-tao/mcp-doctor/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![license](https://img.shields.io/badge/license-MIT-green)
-![tests](https://img.shields.io/badge/tests-176%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-208%20passing-brightgreen)
 ![deps](https://img.shields.io/badge/runtime%20deps-0-blue)
 
 ![mcp-doctor 对内置 demo 服务器执行 inspect](docs/screenshot.png)
@@ -47,9 +47,15 @@ LLM 会很乐意替你扣下扳机，而它在代码里看起来只是三行普�
 - **配置发现。** 扫描 `.mcp.json`、Cursor / VS Code / Claude 的配置文件以及 Claude Desktop 的
   profile，找出坏掉的条目：缺失的可执行文件、格式错误的 `args`、`ftp://` URL，
   以及同时声明了 command 和 URL 的条目。
-- **自包含的 HTML 报告**，CSS 内联、不依赖 CDN，另外还有 `--format json` 和 `--format md`
-  可用于 CI 评论。下面就是上面那台坏掉的服务器生成的报告——评分卡、每一项一致性检查、
-  每一条带证据和修复建议的发现，以及推导出这些结论的协议报文记录：
+- **暴露面的回归门禁。** `inspect --manifest` 写出确定性的 manifest；`diff OLD NEW`
+  把它与基线逐项比较，把每处差异归类为新增、删除或变更，并标出破坏性变更
+  （工具、资源或提示词被删除，新增必填参数，参数类型改变，`outputSchema` 被移除，
+  能力声明被移除），一旦出现就以退出码 1 失败，这样一个 pull request 就没法悄悄删掉一个工具。
+- **自包含的交互式 HTML 报告**，CSS 内联、不依赖 CDN、不发起任何外部请求：
+  SVG 圆环评分、发布结论横幅、带实时计数的状态与严重度筛选、检查项与发现的文本搜索、
+  一键复制某条发现（含证据与修复建议）、明暗主题切换以及打印样式。`--format json` 和
+  `--format md` 覆盖 CI 评论场景。下面就是为上面那台坏掉的服务器生成的报告——评分卡、
+  每一项一致性检查、每一条带证据和修复建议的发现、对外暴露面，以及推导出这些结论的协议报文记录：
 
 ![为那台坏掉的服务器生成的 HTML 报告](docs/report.png)
 
@@ -215,7 +221,43 @@ FAIL  test-tool add
     python -m mcp_doctor conformance --stdio "python server.py" --fail-under 90
     python -m mcp_doctor audit       --stdio "python server.py" --fail-on high
     python -m mcp_doctor inspect     --stdio "python server.py" --manifest manifest.json
+    python -m mcp_doctor diff        baseline.json manifest.json
 ```
+
+### 5. 用基线 manifest 为 pull request 把关
+
+`diff` 读的是两份 manifest，不需要连接服务器，几毫秒就能跑完。仓库在
+`examples/baselines/` 下放了一份 demo 服务器早期版本的 manifest，所以下面是一次真实的比较：
+
+```console
+$ python -m mcp_doctor inspect --stdio "python examples/demo_server/server.py" --manifest manifest.json
+$ python -m mcp_doctor diff examples/baselines/demo-tools-0.9.0.json manifest.json
+```
+
+```text
+manifest diff
+baseline  examples/baselines/demo-tools-0.9.0.json
+manifest  manifest.json
+
+no breaking changes   1 added  0 removed  5 changed
+
+SCOPE      NAME             KIND     IMPACT  SUMMARY
+---------  ---------------  -------  ------  ------------------------------------------
+server     demo-tools       changed  -       server version changed from 0.9.0 to 1.0.0
+tools      add              changed  -       annotations changed
+tools      add              changed  -       outputSchema was added
+tools      echo             changed  -       optional argument 'uppercase' was added
+tools      word_count       added    -       tool 'word_count' was added
+resources  memo://handbook  changed  -       name changed
+```
+
+把两个参数对调，门禁就指向了另一边，此时这些变化都是破坏性的：消失的工具、
+被删掉的参数和丢失的 `outputSchema` 都会被标成 `BREAKING`，命令以退出码 `1` 结束
+（`3 breaking   0 added  1 removed  5 changed`）。
+
+上面第一段完整输出已提交在 [`docs/samples/diff.txt`](docs/samples/diff.txt)。
+`--fail-on breaking` 是默认值；`--fail-on any` 连新增也会失败，`--fail-on none`
+只报告不拦截。`--format json` 和 `--format md` 可接仪表盘与 pull request 评论。
 
 其他命令：
 
@@ -226,11 +268,15 @@ FAIL  test-tool add
 | `audit` | 只看安全规则，支持 `--fail-on critical/high/medium/low/info` |
 | `test-tool` | 一次真实调用能不能成功，返回内容是否符合契约？ |
 | `discover` | 我配置文件里的那些 MCP 服务器真的能启动吗？ |
+| `diff` | 对外暴露面相对基线有没有破坏性变化？ |
 | `report` | 把自包含的 HTML 报告写到文件里 |
 | `init` | 写一份全新的 demo stdio 服务器，马上就能拿来 inspect |
 
 退出码也是契约的一部分：`0` 表示全部通过，`1` 表示有检查失败或有发现达到了 `--fail-on` 阈值，
 `2` 表示命令本身用错了。
+
+终端配色遵循通用约定：`NO_COLOR` 或 `--no-color` 关闭颜色，输出被分页器或 CI 日志捕获时
+可以用 `FORCE_COLOR` 强制开启，TTY 下则自动开启。
 
 ---
 
@@ -247,10 +293,12 @@ flowchart LR
     F --> G[build_manifest<br/>tools / resources / prompts]
     G --> H[25 conformance checks]
     G --> I[13 static security rules]
+    G --> M[manifest.json<br/>--manifest]
+    M --> N[diff OLD NEW<br/>breaking-change gate]
     G --> J[renderers]
     H --> J
     I --> J
-    J --> K[terminal / JSON / Markdown / HTML]
+    J --> K[terminal / JSON / Markdown / interactive HTML]
     J --> L[exit code 0 or 1]
 ```
 
@@ -274,6 +322,12 @@ flowchart LR
 
 **确定性。** manifest JSON 里没有时间戳，也没有绝对路径，每个渲染器都会对自己的输入排序，
 所以对同一台服务器跑两次，输出逐字节相同。测试套件直接断言了这一性质。
+这也正是 `diff` 可复核的原因：它的结论只取决于两份已提交的 manifest，与何时何地运行无关。
+
+**HTML 报告。** `htmlreport.py` 只生成一个文件，CSS 内联、附不到 100 行原生 JavaScript：
+没有框架、没有 CDN、没有网络请求。主题切换、筛选按钮、搜索框和复制按钮都是普通的 DOM 操作，
+所以同一份产物在本地磁盘、CI 产物库或邮件附件里表现一致——而筛选计数直接由表格行计算得出，
+而不是再存一份数据。
 
 ---
 
@@ -297,31 +351,36 @@ flowchart LR
 `--fail-on` / `--fail-under` 直接把这个数字变成 CI 门禁。代价是十一条 medium
 和十一条 critical 都会被读成“不太行”，这一点靠严重程度那一列一眼就能分辨。
 
+**4. 比较 manifest，而不是比较在线服务器。** `diff` 刻意只读两份 JSON manifest 而不去连接服务器。
+manifest 就是对外声明的契约，它是逐字节确定的，比较两份文档也让评审者能看清门禁到底看了什么。
+代价也写明白：如果 schema 没变而行为变了，`diff` 是看不出来的，新出现的 critical 发现仍然要靠一次
+新的 `audit` 运行。
+
 ---
 
 ## 性能
 
 下面的数字由 `python benchmarks/run.py` 生成并提交在
-[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)。测量环境是 Windows 11、Python 3.12.10、AMD64，
+[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)。测量环境是 Windows 11、Python 3.12.13、AMD64，
 取多次运行的中位数：
 
 | 测量项 | 工作负载 | 中位数 |
 | --- | --- | ---: |
-| JSON Schema 校验 | 5 MB 负载，26,750 行 | 776 ms |
+| JSON Schema 校验 | 5 MB 负载，26,750 行 | 673 ms |
 | Schema 文档检查 | 13 个属性的 inputSchema | 0.02 ms |
-| Markdown 参考文档 | 2,000 个工具 | 136 ms |
-| 安全审计 | 2,000 个工具 | 89 ms |
-| 终端评分卡渲染 | demo 服务器，25 项检查 | 0.17 ms |
-| HTML 报告渲染 | demo 服务器，自包含 | 0.18 ms |
-| 一致性套件端到端 | 启动 + 握手 + 25 项检查 | 1.06 s |
-| `inspect --html` 端到端 | 启动 + inspect + conformance + audit + HTML | 1.22 s |
+| Markdown 参考文档 | 2,000 个工具 | 81 ms |
+| 安全审计 | 2,000 个工具 | 44 ms |
+| 终端评分卡渲染 | demo 服务器，25 项检查 | 0.08 ms |
+| HTML 报告渲染 | demo 服务器，自包含 | 0.19 ms |
+| 一致性套件端到端 | 启动 + 握手 + 25 项检查 | 234 ms |
+| `inspect --html` 端到端 | 启动 + inspect + conformance + audit + HTML | 235 ms |
 
 测试覆盖率是测出来的，不是断言出来的：`python benchmarks/coverage.py` 在 coverage.py 下
 跑测试套件，并写出 [docs/COVERAGE.md](docs/COVERAGE.md)。当前 `src/` 的语句覆盖率是
-**87.6%**，其中安全规则 97%，传输层 80%。如果 README 和那个文件不一致，
+**88.9%**，其中安全规则 98%、HTML 报告 98%、传输层 80%。如果 README 和那个文件不一致，
 `tests/test_docs.py` 就会失败。
 
-那次 5 MB 的校验跑出的是 6.5 MB/s 的 schema 校验吞吐，性能契约就是照着这个数字写的。
+那次 5 MB 的校验跑出的是 7.5 MB/s 的 schema 校验吞吐，性能契约就是照着这个数字写的。
 端到端数字主要被进程启动和 25 次往返吃掉，而不是 mcp-doctor 自己的开销：
 渲染整份 HTML 报告用不到一毫秒。
 
@@ -335,6 +394,7 @@ flowchart LR
 | 带证据和修复建议的静态安全审计 | 13 条规则 | 没有 | 没有 | 没有 |
 | 在真实调用中校验 `outputSchema` | 有 | 没有 | 要自己写代码 | 没有 |
 | 为死掉的服务器做配置文件发现 | 有 | 没有 | 没有 | 没有 |
+| 对外暴露面破坏性变更的基线门禁 | 有，`diff` | 没有 | 没有 | 没有 |
 | 依赖体积 | 无 | Node + 浏览器 | SDK + 传输层依赖 | 不适用 |
 | 用于探索服务器的交互式界面 | 没有（终端 + HTML） | **有，而且更好** | 没有 | 没有 |
 | 完整 JSON Schema 覆盖 | **没有，是文档化的子集** | 通过 Ajv | 通过你自己的校验器 | 不适用 |
@@ -354,8 +414,8 @@ flowchart LR
    让那些依赖它们的服务器也能端到端测试。
 4. **超出文档化子集的 schema 覆盖**：`dependentSchemas`、`prefixItems`、`format` 断言，
    以及外部 `$ref` 解析。
-5. **基线对比。** `mcp-doctor inspect --manifest` 已经能写出确定性的 manifest，
-   再加一个 `--baseline old.json` 模式，就能把它变成回归门禁。
+5. **基线审计分数。** `diff` 已经能拿已提交的 manifest 给对外暴露面做门禁；
+   用同样的方式比较一份已提交的审计 JSON，就能在新出现 critical 发现时也让构建失败。
 
 从 v1.0 里砍掉、记录在这里而不是做一半的：GET 流、OAuth，
 以及早于 Streamable HTTP 的旧版纯 SSE 传输。

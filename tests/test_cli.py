@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from mcp_doctor import __version__
 from mcp_doctor.cli import build_parser, main
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +31,7 @@ def test_version_flag(capsys):
     with pytest.raises(SystemExit) as excinfo:
         main(["--version"])
     assert excinfo.value.code == 0
-    assert "mcp-doctor 1.0.0" in capsys.readouterr().out
+    assert "mcp-doctor " + __version__ in capsys.readouterr().out
 
 
 def test_parser_lists_every_documented_command():
@@ -38,8 +39,43 @@ def test_parser_lists_every_documented_command():
     actions = [action for action in parser._actions if isinstance(action, type(parser._subparsers))]
     del actions
     text = parser.format_help()
-    for command in ("inspect", "audit", "conformance", "test-tool", "discover", "report", "init"):
+    for command in (
+        "inspect",
+        "audit",
+        "conformance",
+        "test-tool",
+        "discover",
+        "diff",
+        "report",
+        "init",
+    ):
         assert command in text
+
+
+def test_force_color_enables_ansi_without_a_tty(demo_command, capsys, monkeypatch):
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    assert run(["inspect", "--stdio", demo_command]) == 0
+    out = capsys.readouterr().out
+    assert "\x1b[" in out
+    assert "\x1b[0m" in out
+
+
+def test_no_color_wins_over_force_color(demo_command, capsys, monkeypatch):
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    monkeypatch.setenv("NO_COLOR", "1")
+    assert run(["inspect", "--stdio", demo_command]) == 0
+    assert "\x1b[" not in capsys.readouterr().out
+    monkeypatch.delenv("NO_COLOR")
+    assert run(["inspect", "--stdio", demo_command, "--no-color"]) == 0
+    assert "\x1b[" not in capsys.readouterr().out
+
+
+def test_force_color_zero_does_not_enable_ansi(demo_command, capsys, monkeypatch):
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("FORCE_COLOR", "0")
+    assert run(["inspect", "--stdio", demo_command]) == 0
+    assert "\x1b[" not in capsys.readouterr().out
 
 
 def test_missing_target_is_a_usage_error(capsys):

@@ -12,8 +12,10 @@
 | mcp_doctor.conformance | The protocol checks and the weighted scorecard |
 | mcp_doctor.audit | The static security rules and the audit score |
 | mcp_doctor.discovery | MCP client configuration scanning |
+| mcp_doctor.diff | Manifest-to-manifest comparison and breaking-change gate |
 | mcp_doctor.toolcheck | The staged tool-call verification |
-| mcp_doctor.report | Terminal, Markdown, JSON and HTML rendering |
+| mcp_doctor.report | Terminal, Markdown and JSON rendering |
+| mcp_doctor.htmlreport | The self-contained interactive HTML report |
 | mcp_doctor.cli | Argument parsing, exit codes, error translation |
 | mcp_doctor.generate | The demo server written by the init command |
 
@@ -35,6 +37,16 @@ Finding, AuditReport, Manifest) and the render layer turns them into text. That
 separation is why the HTML report, the JSON output and the terminal view cannot
 disagree, and why the test suite can assert on structure instead of on captured
 strings.
+
+`diff` is the one command that never opens a connection: it reads two manifest
+documents written by `inspect --manifest`, classifies their differences in
+`diff_manifests()`, and renders the same `ManifestDiff` as text, JSON or
+Markdown. Because the manifest has no timestamps, the gate is deterministic.
+
+The HTML report lives in its own module (`htmlreport.py`) and is re-exported
+as `report.render_html`. It carries inline CSS and a small vanilla script, so a
+single file works offline: theme toggle, filter chips, search and copy buttons
+are all local DOM operations with no network and no third-party code.
 
 ## Why the transport interface is three methods
 

@@ -5,21 +5,21 @@ the machine described here; medians over repeated runs, not best-of.
 
 | Field | Value |
 | --- | --- |
-| Python | 3.12.10 |
+| Python | 3.12.13 |
 | Platform | Windows-11-10.0.26300-SP0 |
 | Machine | AMD64 |
 
 | Measurement | Workload | Median | Min | Max |
 | --- | --- | ---: | ---: | ---: |
-| JSON Schema validation | 5 MB payload, 26750 rows | 775.79 ms | 741.48 ms | 882.79 ms |
-| Schema document check | 13 properties in one inputSchema | 0.02 ms | 0.02 ms | 0.05 ms |
-| Markdown reference doc | 2000 tools | 136.1 ms | 114.97 ms | 185.68 ms |
-| Security audit | 2000 tools | 89.26 ms | 86.09 ms | 99.89 ms |
-| Terminal scorecard render | demo server, 25 checks | 0.17 ms | 0.15 ms | 0.23 ms |
-| HTML report render | demo server, self-contained | 0.18 ms | 0.17 ms | 0.24 ms |
-| Conformance suite end to end | spawn + handshake + 25 checks | 1057.88 ms | 538.67 ms | 1309.04 ms |
-| Audit the buggy server | 16 findings | 1340.26 ms | 987.75 ms | 2003.35 ms |
-| inspect --html end to end | spawn + inspect + conformance + audit + HTML | 1221.56 ms | 1061.99 ms | 1716.4 ms |
+| JSON Schema validation | 5 MB payload, 26750 rows | 672.87 ms | 660.32 ms | 694.53 ms |
+| Schema document check | 13 properties in one inputSchema | 0.02 ms | 0.02 ms | 0.06 ms |
+| Markdown reference doc | 2000 tools | 80.92 ms | 77.8 ms | 81.96 ms |
+| Security audit | 2000 tools | 43.6 ms | 41.76 ms | 43.74 ms |
+| Terminal scorecard render | demo server, 25 checks | 0.08 ms | 0.07 ms | 0.12 ms |
+| HTML report render | demo server, self-contained | 0.19 ms | 0.18 ms | 0.35 ms |
+| Conformance suite end to end | spawn + handshake + 25 checks | 234.38 ms | 234.19 ms | 234.42 ms |
+| Audit the buggy server | 16 findings | 90.48 ms | 81.31 ms | 91.82 ms |
+| inspect --html end to end | spawn + inspect + conformance + audit + HTML | 234.9 ms | 233.26 ms | 249.66 ms |
 
-Throughput on the 5 MB payload: 6.5 MB/s, i.e. 26750 rows validated against a full outputSchema. That is the performance contract this tool holds itself to: a 5 MB payload stays under three seconds on a laptop with no dependencies installed.
+Throughput on the 5 MB payload: 7.49 MB/s, i.e. 26750 rows validated against a full outputSchema. That is the performance contract this tool holds itself to: a 5 MB payload stays under three seconds on a laptop with no dependencies installed.
 
